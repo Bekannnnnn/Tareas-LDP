@@ -1,0 +1,101 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<div class="personajes-container" style="max-width: none;">
+    <div class="personajes-grid" style="display: block;">
+        <div class="seleccionado-section" style="margin-bottom: 30px; text-align: center;">
+            <h2 style="color: #4f46e5; margin-bottom: 10px;">Tablero</h2>
+
+            {% if personaje_seleccionado %}
+            <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 16px;">
+                <img class="personaje-img" src="{{ personaje_seleccionado.imagen_url }}" alt="{{ personaje_seleccionado.nombre }}">
+                <h3 class="personaje-nombre">{{ personaje_seleccionado.nombre }}</h3>
+            </div>
+            {% endif %}
+
+            <div style="margin-bottom: 15px;">
+                <button id="btn-reiniciar" style="background-color: #4f46e5; color: white; border: none; padding: 10px 20px; font-size: 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">
+                    🔄 Reiniciar Laberinto
+                </button>
+            </div>
+
+            <div id="hud" style="margin-bottom: 8px; font-weight: 600; color: #1f2937;"></div>
+            <div id="mensaje" style="min-height: 24px; margin-bottom: 8px; color: #4f46e5; font-weight: 600;"></div>
+            <div style="margin-bottom: 15px;">
+                <button id="btn-magica" disabled style="background-color: #059669; color: white; border: none; padding: 10px 20px; font-size: 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">
+                    ✨ Puerta mágica (M)
+                </button>
+            </div>
+
+            <div class="personaje-card seleccionado-card" style="width: 75vw; margin: 0 auto; border: 2px solid #4f46e5; padding: 0; overflow: hidden;">
+                <img id="frame" alt="Tablero del juego" style="display: block; width: 100%; height: auto;">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const img = document.getElementById("frame");
+    const btnReiniciar = document.getElementById("btn-reiniciar");
+    const TECLAS = ["w", "a", "s", "d", "b", "m"];
+    let ultimaTecla = null;
+
+    async function cargarFrame(nuevoJuego = false) {
+        let url = "{% url 'generar_imagen' %}" + "?tecla=" + (ultimaTecla ?? "");
+
+        if (nuevoJuego) {
+            url += "&nuevo_juego=1";
+        }
+
+        const res = await fetch(url);
+        const estado = res.headers.get("X-Estado");
+        const destino = res.headers.get("X-Redirigir");
+        const blob = await res.blob();
+        const anterior = img.src;
+        img.src = URL.createObjectURL(blob);
+        if (anterior.startsWith("blob:")) URL.revokeObjectURL(anterior);
+
+        if (estado) mostrarEstado(JSON.parse(estado));
+        if (destino) window.location.href = destino;
+
+        if (nuevoJuego) {
+            ultimaTecla = null;
+        }
+    }
+
+    const hud = document.getElementById("hud");
+    const mensaje = document.getElementById("mensaje");
+    const btnMagica = document.getElementById("btn-magica");
+    let temporizadorPuertas = null;
+
+    function mostrarEstado(e) {
+        hud.textContent = `Fichas: ${e.fichas} · Rompe-paredes: ${e.paredes} · Puerta mágica: ${e.magica} · Velocidad extra: ${e.veloz} pasos`;
+        mensaje.textContent = e.mensaje || "";
+        btnMagica.disabled = e.magica < 1;
+
+        clearTimeout(temporizadorPuertas);
+        if (e.puertas_en !== undefined) {
+            temporizadorPuertas = setTimeout(() => {
+                ultimaTecla = null;
+                cargarFrame();
+            }, Math.max(1, e.puertas_en + 0.3) * 1000);
+        }
+    }
+
+    btnMagica.addEventListener("click", () => {
+        ultimaTecla = "m";
+        cargarFrame(false);
+    });
+
+    cargarFrame();
+
+    btnReiniciar.addEventListener("click", () => {
+        window.location.href = "{% url 'reiniciar_laberinto' %}";
+    });
+
+    document.addEventListener("keydown", (e) => {
+        const tecla = e.key.toLowerCase();
+        if (!TECLAS.includes(tecla)) return;
+        ultimaTecla = tecla;
+        cargarFrame(false);
+    });
+</script>

@@ -1,0 +1,12 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<div class="personajes-container" style="max-width: none;">
+    <div class="personajes-grid" style="display: block;">
+        <div class="seleccionado-section" style="margin-top: 60px; text-align: center;">
+            <h2 style="color: #4f46e5; margin-bottom: 20px;">Laberinto reiniciado</h2>
+            <a href="{% url 'tablero' %}" style="display: inline-block; background-color: #4f46e5; color: white; text-decoration: none; padding: 10px 20px; font-size: 14px; border-radius: 6px; font-weight: bold;">
+                Volver al laberinto y jugar
+            </a>
+        </div>
+    </div>
+</div>

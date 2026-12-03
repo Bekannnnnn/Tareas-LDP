@@ -1,0 +1,98 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<div class="personajes-container" style="max-width: none;">
+    <div class="personajes-grid" style="display: block;">
+        <div class="seleccionado-section" style="margin-bottom: 30px; text-align: center;">
+            <h2 style="color: #4f46e5; margin-bottom: 10px;">Mapa de apuestas</h2>
+            <p id="instrucciones" style="color: #1f2937;">
+                Camina con W A S D hasta la máquina y pulsa <b>E</b> (o el botón) para apostar {{ costo }} fichas.
+                La puerta SALIDA te devuelve al laberinto.
+            </p>
+
+            <div id="hud" style="margin-bottom: 8px; font-weight: 600; color: #1f2937;"></div>
+            <div id="mensaje" style="min-height: 24px; margin-bottom: 8px; color: #4f46e5; font-weight: 600;"></div>
+
+            <div style="margin-bottom: 15px;">
+                <button id="btn-apostar" style="background-color: #4f46e5; color: white; border: none; padding: 10px 20px; font-size: 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">
+                    🎰 Apostar ({{ costo }} fichas)
+                </button>
+            </div>
+
+            <div class="personaje-card seleccionado-card" style="width: 75vw; margin: 0 auto; border: 2px solid #4f46e5; padding: 0; overflow: hidden;">
+                <img id="frame" alt="Mapa de apuestas" style="display: block; width: 100%; height: auto;">
+            </div>
+
+            <p style="margin-top: 16px; color: #6b7280; font-size: 14px;">
+                Premios: 10% premio máximo (puerta mágica) · 20% velocidad ·
+                30% romper 1 pared · 20% te devuelven la apuesta · 20% nada.
+                Solo puedes tener un objeto/poder activo a la vez.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const img = document.getElementById("frame");
+    const hud = document.getElementById("hud");
+    const mensaje = document.getElementById("mensaje");
+    const instrucciones = document.getElementById("instrucciones");
+    const btnApostar = document.getElementById("btn-apostar");
+    const TECLAS = ["w", "a", "s", "d"];
+    let yaAposto = false;
+
+    function mostrarEstado(e) {
+        hud.textContent = `Fichas: ${e.fichas} · Rompe-paredes: ${e.paredes} · Puerta mágica: ${e.magica} · Velocidad extra: ${e.veloz} pasos`;
+        if (e.mensaje) mensaje.textContent = e.mensaje;
+
+        yaAposto = Boolean(e.aposto_en_visita);
+        if (yaAposto) {
+            btnApostar.style.display = "none";
+            instrucciones.textContent = "Ya apostaste en esta visita. Camina hacia la puerta SALIDA para volver al laberinto.";
+        } else {
+            btnApostar.style.display = "inline-block";
+            btnApostar.disabled = Boolean(e.tiene_poder);
+            btnApostar.style.opacity = e.tiene_poder ? "0.5" : "1";
+        }
+    }
+
+    async function cargarFrame(tecla = "") {
+        const res = await fetch("{% url 'generar_imagen_apuesta' %}" + "?tecla=" + tecla);
+        const estado = res.headers.get("X-Estado");
+        const destino = res.headers.get("X-Redirigir");
+        const blob = await res.blob();
+        const anterior = img.src;
+        img.src = URL.createObjectURL(blob);
+        if (anterior.startsWith("blob:")) URL.revokeObjectURL(anterior);
+
+        if (estado) mostrarEstado(JSON.parse(estado));
+        if (destino) window.location.href = destino;
+    }
+
+    async function apostar() {
+        if (yaAposto) return;
+        const res = await fetch("{% url 'apostar' %}", {
+            method: "POST",
+            headers: { "X-CSRFToken": "{{ csrf_token }}" },
+        });
+        const datos = await res.json();
+        if (!res.ok) {
+            mensaje.textContent = datos.error;
+            return;
+        }
+        mostrarEstado(datos);
+        cargarFrame();
+    }
+
+    cargarFrame();
+
+    btnApostar.addEventListener("click", apostar);
+
+    document.addEventListener("keydown", (e) => {
+        const tecla = e.key.toLowerCase();
+        if (tecla === "e" && !e.repeat && !yaAposto) {
+            apostar();
+        } else if (TECLAS.includes(tecla)) {
+            cargarFrame(tecla);
+        }
+    });
+</script>
